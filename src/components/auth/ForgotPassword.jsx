@@ -19,8 +19,12 @@ const ForgotPassword = () => {
     setLoading(true);
     
     try {
-      await forgotPassword(email);
-      setMessage('If an account exists, a password reset link has been sent to your email.');
+      const res = await forgotPassword(email);
+      if (res?.resetToken) {
+        setMessage(`Password reset token generated (Dev/Demo Mode): http://localhost:5173/reset-password/${res.resetToken}`);
+      } else {
+        setMessage('If an account exists, a password reset link has been sent to your email.');
+      }
     } catch (err) {
       setError('An error occurred. Please try again later.');
     } finally {

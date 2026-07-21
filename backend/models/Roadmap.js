@@ -42,6 +42,15 @@ const roadmapSchema = new mongoose.Schema(
   }
 );
 
+// Ensure both id and _id are available when converted to JSON
+roadmapSchema.set('toJSON', {
+  virtuals: true,
+  transform: (doc, ret) => {
+    ret.id = ret._id;
+    return ret;
+  },
+});
+
 const Roadmap = mongoose.model('Roadmap', roadmapSchema);
 
 export default Roadmap;

@@ -7,6 +7,7 @@ export const useStudyPlanner = (user, onboarding) => {
 
   useEffect(() => {
     const loadStudyPlan = async () => {
+      // Set initial default plan from local engine immediately for responsive UI preview
       const defaultPlan = studyPlannerEngine.generatePlan(onboarding || {});
       setPlan(defaultPlan);
 
@@ -16,9 +17,17 @@ export const useStudyPlanner = (user, onboarding) => {
         const storedPlan = await studyPlannerService.getPlan();
 
         if (!storedPlan) {
-          if (defaultPlan) {
-            const saved = await studyPlannerService.savePlan(defaultPlan);
-            setPlan(saved || defaultPlan);
+          // 1. Attempt live AI weekly missions generation via backend endpoint (/api/ai/study-plan)
+          let generated = await studyPlannerService.generateAIStudyPlan(onboarding || {});
+
+          // 2. Fallback to offline engine if AI endpoint returns null/offline
+          if (!generated || !Array.isArray(generated.schedule) || generated.schedule.length === 0) {
+            generated = defaultPlan;
+          }
+
+          if (generated) {
+            const saved = await studyPlannerService.savePlan(generated);
+            setPlan(saved || generated);
           }
         } else {
           setPlan(storedPlan);
@@ -43,7 +52,17 @@ export const useStudyPlanner = (user, onboarding) => {
   };
 
   const regeneratePlan = async () => {
-    const generated = studyPlannerEngine.generatePlan(onboarding || {});
+    let generated = null;
+    try {
+      generated = await studyPlannerService.generateAIStudyPlan(onboarding || {});
+    } catch (err) {
+      console.warn('AI plan generation failed during reset, reverting to engine:', err.message);
+    }
+
+    if (!generated || !Array.isArray(generated.schedule) || generated.schedule.length === 0) {
+      generated = studyPlannerEngine.generatePlan(onboarding || {});
+    }
+
     if (generated) {
       setPlan(generated);
       if (user?._id) {

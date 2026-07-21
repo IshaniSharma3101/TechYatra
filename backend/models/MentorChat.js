@@ -26,6 +26,15 @@ const mentorChatSchema = new mongoose.Schema(
   }
 );
 
+// Ensure both id and _id are available when converted to JSON
+mentorChatSchema.set('toJSON', {
+  virtuals: true,
+  transform: (doc, ret) => {
+    ret.id = ret._id;
+    return ret;
+  },
+});
+
 const MentorChat = mongoose.model('MentorChat', mentorChatSchema);
 
 export default MentorChat;

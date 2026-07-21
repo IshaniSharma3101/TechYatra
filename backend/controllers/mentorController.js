@@ -1,4 +1,11 @@
 import MentorChat from '../models/MentorChat.js';
+import Goal from '../models/Goal.js';
+import Roadmap from '../models/Roadmap.js';
+import StudyPlan from '../models/StudyPlan.js';
+import CompanyProgress from '../models/CompanyProgress.js';
+import CodingProfile from '../models/CodingProfile.js';
+import User from '../models/User.js';
+import { AIService } from '../services/AIService.js';
 
 const generateMentorReply = (query, context = {}) => {
   const q = query.toLowerCase();
@@ -6,6 +13,9 @@ const generateMentorReply = (query, context = {}) => {
   const weakness = context?.weakness || context?.onboarding?.weakness || 'DSA & Algorithms';
   const name = context?.profile?.name || 'Aspirant';
   const companies = context?.onboarding?.dreamCompanies?.join(', ') || 'MAANG & Tier-1 Companies';
+
+  const completedGoalsCount = Array.isArray(context.goals) ? context.goals.filter(g => g.status === 'Completed' || g.completed).length : (context.activeData?.goals?.activeMissions || 0);
+  const activeRoadmapPhase = context.roadmap?.phases?.find(p => p.status === 'In Progress')?.title || context.roadmap?.roleTarget || role;
 
   if (q.includes('amazon') || q.includes('google') || q.includes('microsoft') || q.includes('atlassian') || q.includes('adobe') || q.includes('company')) {
     return `### **Targeting ${companies}: Preparation Strategy**\n\n` +
@@ -17,7 +27,7 @@ const generateMentorReply = (query, context = {}) => {
       `   - **Amazon**: Emphasize the *14 Leadership Principles* in behavioral rounds.\n` +
       `   - **Google**: High emphasis on clean code complexity analysis and graph algorithms.\n` +
       `   - **Microsoft**: Deep focus on Object-Oriented Design (LLD) and system fundamentals.\n\n` +
-      `> **💡 Mentor Tip**: Spend 70% of your time strengthening **${weakness}** during your daily study hours!`;
+      `> **💡 Mentor Tip**: Spend 70% of your time strengthening **${weakness}** during your daily study hours! You currently have completed **${completedGoalsCount} missions**!`;
   }
 
   if (q.includes('resume') || q.includes('cv') || q.includes('ats')) {
@@ -49,11 +59,11 @@ const generateMentorReply = (query, context = {}) => {
   }
 
   return `### **Personalized Career Insight for ${role}**\n\n` +
-    `Hello **${name}**! I've analyzed your placement goals for **${companies}**.\n\n` +
+    `Hello **${name}**! I've analyzed your placement goals for **${companies}** (Current Roadmap Phase: **${activeRoadmapPhase}**).\n\n` +
     `To maximize your selection probability:\n` +
     `1. Strengthen your primary focus area (**${weakness}**).\n` +
     `2. Maintain a consistent daily streak in your **Study Planner**.\n` +
-    `3. Ensure your resume highlights scalable engineering projects.\n\n` +
+    `3. You have successfully completed **${completedGoalsCount} missions** so far—keep building momentum!\n\n` +
     `*Ask me about DSA strategies, resume tips, or company interview rounds!*`;
 };
 
@@ -111,8 +121,41 @@ export const sendMentorMessage = async (req, res) => {
     };
     chat.messages.push(userMsg);
 
-    // Generate mentor reply
-    const replyText = generateMentorReply(text, context);
+    // Fetch live user data from MongoDB to ensure 100% accurate server-side context
+    const [userDoc, goals, roadmap, studyPlan, companyTracker, codingProfiles] = await Promise.all([
+      User.findById(req.user.id),
+      Goal.find({ userId: req.user.id }),
+      Roadmap.findOne({ userId: req.user.id }),
+      StudyPlan.findOne({ userId: req.user.id }),
+      CompanyProgress.findOne({ userId: req.user.id }),
+      CodingProfile.findOne({ userId: req.user.id }),
+    ]);
+
+    const enrichedContext = {
+      ...context,
+      user: userDoc ? { fullName: userDoc.fullName, email: userDoc.email } : context?.user,
+      onboarding: userDoc?.onboardingData || context?.onboarding,
+      goals: goals || [],
+      roadmap: roadmap || null,
+      studyPlan: studyPlan || null,
+      companyTracker: companyTracker?.progress || null,
+      codingProfiles: codingProfiles?.profiles || null,
+    };
+
+    // Generate mentor reply via centralized AIService with enriched context
+    let replyText;
+    try {
+      const aiResponse = await AIService.sendMessage(text, enrichedContext);
+      if (aiResponse.success && aiResponse.data?.replyText) {
+        replyText = aiResponse.data.replyText;
+      } else {
+        replyText = generateMentorReply(text, enrichedContext);
+      }
+    } catch (err) {
+      console.warn('AIService error in sendMentorMessage, falling back to local logic:', err.message);
+      replyText = generateMentorReply(text, enrichedContext);
+    }
+
     const mentorMsg = {
       id: (Date.now() + 1).toString(),
       sender: 'mentor',

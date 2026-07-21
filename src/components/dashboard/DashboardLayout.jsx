@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { 
   Home, LayoutDashboard, Target, Map, Building2, 
-  BookOpen, MessageSquare, User, Settings, LogOut, Menu, X, Calendar, FileText, Code2
+  BookOpen, MessageSquare, User, Settings, LogOut, Menu, X, Calendar, FileText, Code2, Mic
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import Logo from '../Logo';
@@ -45,6 +45,7 @@ const DashboardLayout = () => {
     { icon: <Code2 size={20} />, label: 'Coding Profiles', path: '/dashboard/coding-profiles' },
     { icon: <BookOpen size={20} />, label: 'Resources', path: '/dashboard/resources' },
     { icon: <MessageSquare size={20} />, label: 'AI Mentor', path: '/dashboard/mentor' },
+    { icon: <Mic size={20} />, label: 'Mock Interviews', path: '/dashboard/mock-interview' },
     { icon: <User size={20} />, label: 'Profile', path: '/dashboard/profile' },
     { icon: <Settings size={20} />, label: 'Settings', path: '/dashboard/settings' },
   ];

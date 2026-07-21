@@ -11,6 +11,7 @@ import studyPlanRoutes from './routes/studyPlanRoutes.js';
 import resumeRoutes from './routes/resumeRoutes.js';
 import codingProfileRoutes from './routes/codingProfileRoutes.js';
 import mentorRoutes from './routes/mentorRoutes.js';
+import aiRoutes from './routes/aiRoutes.js';
 
 // Load env vars
 dotenv.config();
@@ -26,10 +27,19 @@ app.use(express.json());
 // Cookie parser
 app.use(cookieParser());
 
-// Enable CORS
+// Enable CORS with dynamic local port support and domain restriction
 app.use(cors({
-  origin: true, // Allows localhost:5173, 127.0.0.1:5173, etc.
-  credentials: true
+  origin: (origin, callback) => {
+    if (!origin || 
+        (process.env.CLIENT_URL && origin === process.env.CLIENT_URL) ||
+        origin.startsWith('http://localhost:') || 
+        origin.startsWith('http://127.0.0.1:')) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
+  credentials: true,
 }));
 
 
@@ -42,6 +52,7 @@ app.use('/api/study-planner', studyPlanRoutes);
 app.use('/api/resume-analyzer', resumeRoutes);
 app.use('/api/coding-profiles', codingProfileRoutes);
 app.use('/api/mentor', mentorRoutes);
+app.use('/api/ai', aiRoutes);
 
 
 
@@ -52,6 +63,11 @@ app.use('/api/mentor', mentorRoutes);
 // Base route for testing
 app.get('/', (req, res) => {
   res.json({ message: 'TechYatra Backend API is running' });
+});
+
+// 404 Route Not Found middleware
+app.use((req, res, next) => {
+  res.status(404).json({ success: false, message: `Route Not Found - ${req.originalUrl}` });
 });
 
 // Error handling middleware

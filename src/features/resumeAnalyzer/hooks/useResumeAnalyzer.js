@@ -24,10 +24,22 @@ export const useResumeAnalyzer = (user, onboarding) => {
     if (!file) return;
 
     setIsScanning(true);
-    const result = await resumeAnalyzerEngine.analyzeResume(file.name, onboarding || {});
+    let result = null;
+
+    // 1. Attempt live AI evaluation via backend endpoint (/api/ai/resume)
+    try {
+      result = await resumeAnalyzerService.analyzeAI(file.name, onboarding || {});
+    } catch (err) {
+      console.warn('AI evaluation error, reverting to offline engine scan:', err.message);
+    }
+
+    // 2. Fallback to offline engine scan if AI endpoint returns null/offline
+    if (!result || typeof result.atsScore !== 'number') {
+      result = await resumeAnalyzerEngine.analyzeResume(file.name, onboarding || {});
+    }
 
     setAnalysis(result);
-    if (user?._id) {
+    if (user?._id && result) {
       try {
         await resumeAnalyzerService.saveAnalysis(result);
       } catch (error) {

@@ -12,7 +12,14 @@ export const useRoadmap = (user, onboarding) => {
         const storedRoadmap = await roadmapService.getRoadmap();
 
         if (!storedRoadmap && onboarding) {
-          const generated = roadmapEngine.generateRoadmap(onboarding);
+          // 1. Attempt live AI roadmap generation via backend endpoint (/api/ai/roadmap)
+          let generated = await roadmapService.generateAIRoadmap(onboarding);
+
+          // 2. Fallback to offline engine if AI endpoint returns null/offline
+          if (!generated || !Array.isArray(generated.phases) || generated.phases.length === 0) {
+            generated = roadmapEngine.generateRoadmap(onboarding);
+          }
+
           if (generated) {
             const saved = await roadmapService.saveRoadmap(generated);
             setRoadmap(saved);

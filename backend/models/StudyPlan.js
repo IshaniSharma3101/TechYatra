@@ -41,6 +41,15 @@ const studyPlanSchema = new mongoose.Schema(
   }
 );
 
+// Ensure both id and _id are available when converted to JSON
+studyPlanSchema.set('toJSON', {
+  virtuals: true,
+  transform: (doc, ret) => {
+    ret.id = ret._id;
+    return ret;
+  },
+});
+
 const StudyPlan = mongoose.model('StudyPlan', studyPlanSchema);
 
 export default StudyPlan;

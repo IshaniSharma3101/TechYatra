@@ -67,12 +67,18 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const forgotPassword = async () => {
-    throw new Error('Password reset is not connected to the backend yet.');
+  const forgotPassword = async (email) => {
+    const { data } = await api.post('/auth/forgot-password', { email });
+    return data;
   };
 
-  const resetPassword = async () => {
-    throw new Error('Password reset is not connected to the backend yet.');
+  const resetPassword = async (token, password) => {
+    const { data } = await api.put(`/auth/reset-password/${token}`, { password });
+    if (data.token && data.user) {
+      localStorage.setItem('techyatra_token', data.token);
+      setUser(data.user);
+    }
+    return data;
   };
 
   const value = {

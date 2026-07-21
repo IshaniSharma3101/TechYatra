@@ -19,6 +19,15 @@ const codingProfileSchema = new mongoose.Schema(
   }
 );
 
+// Ensure both id and _id are available when converted to JSON
+codingProfileSchema.set('toJSON', {
+  virtuals: true,
+  transform: (doc, ret) => {
+    ret.id = ret._id;
+    return ret;
+  },
+});
+
 const CodingProfile = mongoose.model('CodingProfile', codingProfileSchema);
 
 export default CodingProfile;

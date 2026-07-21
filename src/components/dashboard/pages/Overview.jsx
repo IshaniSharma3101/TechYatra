@@ -1,9 +1,27 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { User, Activity, Github, Linkedin, Code2 } from 'lucide-react';
+import { goalService } from '../../../features/goals/services/goalService';
+import { profileAggregationService } from '../../../features/profileIntegrations/services/profileAggregationService';
 
 const Overview = () => {
   const { user, onboarding } = useOutletContext();
+  const [missions, setMissions] = useState([]);
+  const [dbProfiles, setDbProfiles] = useState({});
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const goals = await goalService.getGoals();
+        setMissions(goals || []);
+        const profiles = await profileAggregationService.getStoredProfiles();
+        setDbProfiles(profiles || {});
+      } catch (err) {
+        console.error('Error loading overview data:', err);
+      }
+    };
+    fetchData();
+  }, [user]);
 
   const profileName = onboarding?.profileName || user?.fullName || 'Learner';
   const displayName = onboarding?.displayName || profileName.split(' ')[0];
@@ -40,7 +58,14 @@ const Overview = () => {
   if (placementStatus === 'Interviewing') statusScore = 90;
   if (placementStatus === 'Already Placed') statusScore = 100;
 
-  const connectedProfilesCount = onboarding?.profiles ? Object.values(onboarding.profiles).filter(v => v && v.trim() !== '').length : 0;
+  const mergedProfiles = {
+    ...onboarding?.profiles,
+    github: dbProfiles?.github?.profile?.html_url || dbProfiles?.github || onboarding?.profiles?.github,
+    leetcode: dbProfiles?.leetcode?.profile?.username ? `https://leetcode.com/${dbProfiles.leetcode.profile.username}` : dbProfiles?.leetcode || onboarding?.profiles?.leetcode,
+    codeforces: dbProfiles?.codeforces?.profile?.handle ? `https://codeforces.com/profile/${dbProfiles.codeforces.profile.handle}` : dbProfiles?.codeforces || onboarding?.profiles?.codeforces,
+  };
+
+  const connectedProfilesCount = Object.values(mergedProfiles).filter(v => v && typeof v === 'string' && v.trim() !== '').length;
   const profileScore = Math.min(100, connectedProfilesCount * 20);
 
   const readinessScoreRaw = (baseSkillScore * 0.5) + (studyHoursScore * 0.15) + (statusScore * 0.15) + (profileScore * 0.2);
@@ -51,10 +76,7 @@ const Overview = () => {
   if (readinessScore >= 61 && readinessScore <= 80) readinessLabel = 'Placement Ready';
   if (readinessScore > 80) readinessLabel = 'Interview Ready';
 
-  // Read missions to get completed count for the Overview
-  const storedMissions = localStorage.getItem(`techyatra_goals_${user?._id}`);
-  const missions = storedMissions ? JSON.parse(storedMissions) : [];
-  const completedMissionsCount = missions.filter(m => m.completed).length;
+  const completedMissionsCount = missions.filter(m => m.status === 'Completed' || m.completed).length;
 
   return (
     <div className="space-y-6">
@@ -148,20 +170,20 @@ const Overview = () => {
                 <div>
                    <p className="text-xs text-slate-400 font-bold uppercase mb-2">Connected Profiles</p>
                    <div className="flex flex-wrap gap-2">
-                      {onboarding?.profiles?.github && (
-                        <a href={onboarding.profiles.github} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-700 text-white rounded-md text-xs font-bold border border-slate-600 hover:opacity-80 transition-opacity"><Github className="w-3 h-3"/> GitHub</a>
+                      {mergedProfiles.github && (
+                        <a href={mergedProfiles.github} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-700 text-white rounded-md text-xs font-bold border border-slate-600 hover:opacity-80 transition-opacity"><Github className="w-3 h-3"/> GitHub</a>
                       )}
-                      {onboarding?.profiles?.leetcode && (
-                        <a href={onboarding.profiles.leetcode} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 px-2.5 py-1.5 bg-yellow-500/20 text-yellow-500 rounded-md text-xs font-bold border border-yellow-500/30 hover:opacity-80 transition-opacity"><Code2 className="w-3 h-3"/> LeetCode</a>
+                      {mergedProfiles.leetcode && (
+                        <a href={mergedProfiles.leetcode} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 px-2.5 py-1.5 bg-yellow-500/20 text-yellow-500 rounded-md text-xs font-bold border border-yellow-500/30 hover:opacity-80 transition-opacity"><Code2 className="w-3 h-3"/> LeetCode</a>
                       )}
-                      {onboarding?.profiles?.gfg && (
-                        <a href={onboarding.profiles.gfg} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 px-2.5 py-1.5 bg-emerald-500/20 text-emerald-600 rounded-md text-xs font-bold border border-emerald-500/30 hover:opacity-80 transition-opacity"><Code2 className="w-3 h-3"/> GFG</a>
+                      {mergedProfiles.gfg && (
+                        <a href={mergedProfiles.gfg} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 px-2.5 py-1.5 bg-emerald-500/20 text-emerald-600 rounded-md text-xs font-bold border border-emerald-500/30 hover:opacity-80 transition-opacity"><Code2 className="w-3 h-3"/> GFG</a>
                       )}
-                      {onboarding?.profiles?.codeforces && (
-                        <a href={onboarding.profiles.codeforces} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 px-2.5 py-1.5 bg-blue-500/20 text-blue-600 rounded-md text-xs font-bold border border-blue-500/30 hover:opacity-80 transition-opacity"><Code2 className="w-3 h-3"/> Codeforces</a>
+                      {mergedProfiles.codeforces && (
+                        <a href={mergedProfiles.codeforces} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 px-2.5 py-1.5 bg-blue-500/20 text-blue-600 rounded-md text-xs font-bold border border-blue-500/30 hover:opacity-80 transition-opacity"><Code2 className="w-3 h-3"/> Codeforces</a>
                       )}
-                      {onboarding?.profiles?.codechef && (
-                        <a href={onboarding.profiles.codechef} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 px-2.5 py-1.5 bg-orange-500/20 text-orange-600 rounded-md text-xs font-bold border border-orange-500/30 hover:opacity-80 transition-opacity"><Code2 className="w-3 h-3"/> CodeChef</a>
+                      {mergedProfiles.codechef && (
+                        <a href={mergedProfiles.codechef} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 px-2.5 py-1.5 bg-orange-500/20 text-orange-600 rounded-md text-xs font-bold border border-orange-500/30 hover:opacity-80 transition-opacity"><Code2 className="w-3 h-3"/> CodeChef</a>
                       )}
                       {connectedProfilesCount === 0 && (
                         <span className="text-xs font-medium text-slate-500 italic">No profiles connected</span>

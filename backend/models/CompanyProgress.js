@@ -19,6 +19,15 @@ const companyProgressSchema = new mongoose.Schema(
   }
 );
 
+// Ensure both id and _id are available when converted to JSON
+companyProgressSchema.set('toJSON', {
+  virtuals: true,
+  transform: (doc, ret) => {
+    ret.id = ret._id;
+    return ret;
+  },
+});
+
 const CompanyProgress = mongoose.model('CompanyProgress', companyProgressSchema);
 
 export default CompanyProgress;
